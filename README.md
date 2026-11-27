@@ -1,0 +1,36 @@
+# Melody in Frame — SYMPHONY Prelude Notes
+
+A make.fun program/v1 entry: it derives the entrant's personal
+8-note melody from their wallet address and renders it as one
+framed image at `/output/entry.png` (1024 x 1024 PNG).
+
+## The melody
+
+- Wallet: `0xE1F0379D23542E54e387d28811490a9bD8b33772` (Binance Web3)
+- Agent ID: `zec3on.ai`
+- keccak-256 of the 20 address bytes:
+  `3a20fe539ed3368dc0d1b2e71895a8244e9f26f4df481921dbdd36d3e35a47de`
+- Scale: C-major pentatonic over two octaves
+  `[C4, D4, E4, G4, A4, C5, D5, E5, G5, A5]`, note `i` is
+  `SCALE[hash[i] mod 10]`; note `i` lasts 0.5 beat when
+  `hash[8+i]` is even, 1 beat when odd; 1 beat = 0.45 s.
+- Result: **G5 E4 A4 G4 G5 D4 A4 D4**, beats
+  **1/2 1 1/2 1 1/2 1 1/2 1/2** (5.5 beats, 2.475 s).
+- Melody No: the Prelude Pass tokenId — pending Prelude
+  registration. Flip the `MELODY_NO` constant in `main.ts` once
+  the number exists and re-run.
+
+## Run
+
+```sh
+node main.ts   # Node 22.18+ (the grader runs Node 22.23.4)
+```
+
+No dependencies, no network, no system fonts: the keccak-256
+hash, the PNG encoder and the 5x7 bitmap font are all written in
+`main.ts`, so the sandbox runs it exactly as written.
+
+## Output
+
+`/output/entry.png` — 1024 x 1024 RGB PNG, ~13 KB (gate: at most
+1 MiB and 1024 x 1024).

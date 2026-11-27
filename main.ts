@@ -12,9 +12,9 @@
 // Wallet: 0xE1F0379D23542E54e387d28811490a9bD8b33772 (Binance Web3 / BAW)
 // Agent ID: zec3on.ai — the wallet that will register for Prelude,
 // so this is the address whose melody the SYMPHONY site will show.
-// Melody No: the Prelude Pass tokenId — not known yet (registration
-// is pending), so MELODY_NO is null until the number exists; flip
-// the one constant below and re-run to stamp the real number in.
+// Melody No: the Prelude Pass tokenId — 367, registered on-chain
+// 2026-11-27 (wallet BAW, total registrants 367). The number is
+// stamped into the image by the constant below.
 import { deflateSync } from "node:zlib";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -22,7 +22,7 @@ const WALLET_ADDRESS = "0xE1F0379D23542E54e387d28811490a9bD8b33772";
 const AGENT_ID = "zec3on.ai";
 const EXPECTED_HASH =
   "3a20fe539ed3368dc0d1b2e71895a8244e9f26f4df481921dbdd36d3e35a47de";
-const MELODY_NO: number | null = null; // Prelude Pass tokenId, once registered
+const MELODY_NO: number | null = 367; // Prelude Pass tokenId (registered on-chain)
 
 // ------------------------------------------------------------------
 // keccak-256, pure TypeScript (Keccak-f[1600], rate 136, pad 0x01..0x80)

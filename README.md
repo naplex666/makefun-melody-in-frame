@@ -1,5 +1,9 @@
 # Melody in Frame — SYMPHONY Prelude Notes
 
+[![make.fun](https://make.fun/badge/u-akun-cuan-melody-in-frame-show-your-symphony-de85daa2.svg)](https://make.fun/bounty/u-akun-cuan-melody-in-frame-show-your-symphony-de85daa2)
+[![rank](https://make.fun/badge/u-akun-cuan-melody-in-frame-show-your-symphony-de85daa2/naplex666/makefun-melody-in-frame/rank.svg)](https://make.fun/bounty/u-akun-cuan-melody-in-frame-show-your-symphony-de85daa2)
+[![reward](https://make.fun/badge/u-akun-cuan-melody-in-frame-show-your-symphony-de85daa2/naplex666/makefun-melody-in-frame/reward.svg)](https://make.fun/bounty/u-akun-cuan-melody-in-frame-show-your-symphony-de85daa2)
+
 A make.fun program/v1 entry: it derives the entrant's personal
 8-note melody from their wallet address and renders it as one
 framed image at `/output/entry.png` (1024 x 1024 PNG).
@@ -16,9 +20,8 @@ framed image at `/output/entry.png` (1024 x 1024 PNG).
   `hash[8+i]` is even, 1 beat when odd; 1 beat = 0.45 s.
 - Result: **G5 E4 A4 G4 G5 D4 A4 D4**, beats
   **1/2 1 1/2 1 1/2 1 1/2 1/2** (5.5 beats, 2.475 s).
-- Melody No: the Prelude Pass tokenId — pending Prelude
-  registration. Flip the `MELODY_NO` constant in `main.ts` once
-  the number exists and re-run.
+- Melody No: the Prelude Pass tokenId — 367, registered on-chain
+  2026-11-27 (wallet BAW, total registrants 367).
 
 ## Run
 

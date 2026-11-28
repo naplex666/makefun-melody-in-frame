@@ -82,7 +82,7 @@ function rotl64(hi: number, lo: number, n: number): Lane {
 function keccakF1600(s: Lane[]): void {
   for (let round = 0; round < 24; round++) {
     // Theta: column parities, then diffuse each column with its neighbours.
-    const col: Lane[] = [];
+    const parity: Lane[] = [];
     for (let x = 0; x < 5; x++) {
       let hi = 0;
       let lo = 0;
@@ -90,12 +90,12 @@ function keccakF1600(s: Lane[]): void {
         hi ^= s[x + 5 * y][0];
         lo ^= s[x + 5 * y][1];
       }
-      col[x] = [hi, lo];
+      parity[x] = [hi, lo];
     }
     for (let x = 0; x < 5; x++) {
       // D[x] = C[x-1] XOR ROT(C[x+1], 1): rotate the x+1 column, not x-1.
-      const [prevHi, prevLo] = col[(x + 4) % 5];
-      const [nextHi, nextLo] = col[(x + 1) % 5];
+      const [prevHi, prevLo] = parity[(x + 4) % 5];
+      const [nextHi, nextLo] = parity[(x + 1) % 5];
       const [rotHi, rotLo] = rotl64(nextHi, nextLo, 1);
       const dHi = prevHi ^ rotHi;
       const dLo = prevLo ^ rotLo;
@@ -106,27 +106,27 @@ function keccakF1600(s: Lane[]): void {
     }
     // Rho + Pi: walk the chain from lane 1; every step rotates the lane
     // being moved by ROTC[t] and stores it at PILN[t].
-    let [holdHi, holdLo] = s[1];
+    let [carryHi, carryLo] = s[1];
     for (let t = 0; t < 24; t++) {
       const j = PILN[t];
       const [laneHi, laneLo] = s[j];
-      const [rHi, rLo] = rotl64(holdHi, holdLo, ROTC[t]);
+      const [rHi, rLo] = rotl64(carryHi, carryLo, ROTC[t]);
       s[j] = [rHi, rLo];
-      holdHi = laneHi;
-      holdLo = laneLo;
+      carryHi = laneHi;
+      carryLo = laneLo;
     }
     // Chi: each lane is XORed with the AND of the next lane's complement
     // and the lane after it, row by row.
     for (let y = 0; y < 5; y++) {
-      const row: Lane[] = [];
-      for (let x = 0; x < 5; x++) row[x] = s[x + 5 * y];
+      const rowLanes: Lane[] = [];
+      for (let x = 0; x < 5; x++) rowLanes[x] = s[x + 5 * y];
       for (let x = 0; x < 5; x++) {
-        const a = row[x];
-        const b = row[(x + 1) % 5];
-        const c = row[(x + 2) % 5];
+        const first = rowLanes[x];
+        const second = rowLanes[(x + 1) % 5];
+        const third = rowLanes[(x + 2) % 5];
         s[x + 5 * y] = [
-          (a[0] ^ (~b[0] & c[0])) >>> 0,
-          (a[1] ^ (~b[1] & c[1])) >>> 0,
+          (first[0] ^ (~second[0] & third[0])) >>> 0,
+          (first[1] ^ (~second[1] & third[1])) >>> 0,
         ];
       }
     }
@@ -141,33 +141,41 @@ function keccak256Hex(input: Uint8Array): string {
   const state: Lane[] = [];
   for (let i = 0; i < 25; i++) state.push([0, 0]);
   // Absorb a single padded block (the input here is always 20 bytes).
-  const block = new Uint8Array(rate);
-  block.set(input);
-  block[input.length] = 0x01;
-  block[rate - 1] |= 0x80;
+  const padded = new Uint8Array(rate);
+  padded.set(input);
+  padded[input.length] = 0x01;
+  padded[rate - 1] |= 0x80;
   for (let lane = 0; lane < 17; lane++) {
     const o = lane * 8;
-    const lo = block[o] | (block[o + 1] << 8) | (block[o + 2] << 16) | (block[o + 3] << 24);
-    const hi = block[o + 4] | (block[o + 5] << 8) | (block[o + 6] << 16) | (block[o + 7] << 24);
+    const lo =
+      padded[o] |
+      (padded[o + 1] << 8) |
+      (padded[o + 2] << 16) |
+      (padded[o + 3] << 24);
+    const hi =
+      padded[o + 4] |
+      (padded[o + 5] << 8) |
+      (padded[o + 6] << 16) |
+      (padded[o + 7] << 24);
     state[lane][0] ^= hi >>> 0;
     state[lane][1] ^= lo >>> 0;
   }
   keccakF1600(state);
   // Squeeze 32 bytes, little-endian per lane, low half first.
-  const out = new Uint8Array(32);
+  const digest = new Uint8Array(32);
   for (let lane = 0; lane < 4; lane++) {
     const [hi, lo] = state[lane];
     const o = lane * 8;
-    out[o] = lo & 0xff;
-    out[o + 1] = (lo >>> 8) & 0xff;
-    out[o + 2] = (lo >>> 16) & 0xff;
-    out[o + 3] = (lo >>> 24) & 0xff;
-    out[o + 4] = hi & 0xff;
-    out[o + 5] = (hi >>> 8) & 0xff;
-    out[o + 6] = (hi >>> 16) & 0xff;
-    out[o + 7] = (hi >>> 24) & 0xff;
+    digest[o] = lo & 0xff;
+    digest[o + 1] = (lo >>> 8) & 0xff;
+    digest[o + 2] = (lo >>> 16) & 0xff;
+    digest[o + 3] = (lo >>> 24) & 0xff;
+    digest[o + 4] = hi & 0xff;
+    digest[o + 5] = (hi >>> 8) & 0xff;
+    digest[o + 6] = (hi >>> 16) & 0xff;
+    digest[o + 7] = (hi >>> 24) & 0xff;
   }
-  return Array.from(out)
+  return Array.from(digest)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
@@ -198,18 +206,20 @@ interface MelodyNote {
 
 function deriveMelody(address: string): { notes: MelodyNote[]; hash: string } {
   const hash = keccak256Hex(addressBytes(address));
-  const bytes = new Uint8Array(32);
-  for (let i = 0; i < 32; i++) bytes[i] = parseInt(hash.slice(i * 2, i * 2 + 2), 16);
-  const notes: MelodyNote[] = [];
+  const hashBytes = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) {
+    hashBytes[i] = parseInt(hash.slice(i * 2, i * 2 + 2), 16);
+  }
+  const melody: MelodyNote[] = [];
   for (let i = 0; i < 8; i++) {
-    const name = SCALE[bytes[i] % 10];
-    notes.push({
+    const name = SCALE[hashBytes[i] % 10];
+    melody.push({
       name,
-      beats: bytes[8 + i] % 2 === 0 ? 0.5 : 1,
+      beats: hashBytes[8 + i] % 2 === 0 ? 0.5 : 1,
       step: STEPS[name],
     });
   }
-  return { notes, hash };
+  return { notes: melody, hash };
 }
 
 // ---------------------------------------------------------------------------
@@ -243,11 +253,14 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return out;
 }
 
-function encodePNG(width: number, height: number, rgb: Uint8Array): Buffer {
-  const raw = Buffer.alloc(height * (1 + width * 3));
+function encodePNG(width: number, height: number, pixels: Uint8Array): Buffer {
+  const scanlines = Buffer.alloc(height * (1 + width * 3));
   for (let y = 0; y < height; y++) {
-    raw[y * (1 + width * 3)] = 0; // filter: none
-    raw.set(rgb.subarray(y * width * 3, (y + 1) * width * 3), y * (1 + width * 3) + 1);
+    scanlines[y * (1 + width * 3)] = 0; // filter: none
+    scanlines.set(
+      pixels.subarray(y * width * 3, (y + 1) * width * 3),
+      y * (1 + width * 3) + 1,
+    );
   }
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
@@ -260,7 +273,7 @@ function encodePNG(width: number, height: number, rgb: Uint8Array): Buffer {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     pngChunk("IHDR", ihdr),
-    pngChunk("IDAT", deflateSync(raw, { level: 9 })),
+    pngChunk("IDAT", deflateSync(scanlines, { level: 9 })),
     pngChunk("IEND", Buffer.alloc(0)),
   ]);
 }
@@ -273,21 +286,21 @@ type RGB = [number, number, number];
 class Canvas {
   readonly w: number;
   readonly h: number;
-  readonly px: Uint8Array;
+  readonly buf: Uint8Array;
 
   constructor(w: number, h: number, bg: RGB) {
     this.w = w;
     this.h = h;
-    this.px = new Uint8Array(w * h * 3);
+    this.buf = new Uint8Array(w * h * 3);
     this.fillRect(0, 0, w, h, bg);
   }
 
   set(x: number, y: number, c: RGB): void {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
-    const o = (y * this.w + x) * 3;
-    this.px[o] = c[0];
-    this.px[o + 1] = c[1];
-    this.px[o + 2] = c[2];
+    const off = (y * this.w + x) * 3;
+    this.buf[off] = c[0];
+    this.buf[off + 1] = c[1];
+    this.buf[off + 2] = c[2];
   }
 
   fillRect(x: number, y: number, w: number, h: number, c: RGB): void {
@@ -446,7 +459,7 @@ function textWidth(text: string, scale: number): number {
   return text.length * 6 * scale - scale;
 }
 
-function drawText(cv: Canvas, text: string, cx: number, y: number, scale: number, color: RGB): void {
+function drawText(frame: Canvas, text: string, cx: number, y: number, scale: number, color: RGB): void {
   const upper = text.toUpperCase();
   let x = Math.round(cx - textWidth(upper, scale) / 2);
   for (const ch of upper) {
@@ -454,7 +467,7 @@ function drawText(cv: Canvas, text: string, cx: number, y: number, scale: number
     for (let r = 0; r < 7; r++) {
       for (let c = 0; c < 5; c++) {
         if (glyph[r][c] === "1") {
-          cv.fillRect(x + c * scale, y + r * scale, scale, scale, color);
+          frame.fillRect(x + c * scale, y + r * scale, scale, scale, color);
         }
       }
     }
@@ -484,14 +497,14 @@ function noteY(step: number): number {
   return STAFF_BOTTOM - step * (STAFF_SP / 2);
 }
 
-function drawClef(cv: Canvas): void {
+function drawClef(frame: Canvas): void {
   // Stylised treble clef: a tall downstroke with a small hook on top,
   // one clean ring around the G line (second line from the bottom),
   // and a short tail below the staff. A single ring reads far better
   // at this size than a multi-turn spiral.
   const gLine = STAFF_TOP + 3 * STAFF_SP; // 542
-  cv.quadCurve(170, 410, 144, 500, 166, 592, 6, 6, INK); // downstroke
-  cv.quadCurve(170, 410, 188, 398, 160, 400, 5, 4, INK); // top hook
+  frame.quadCurve(170, 410, 144, 500, 166, 592, 6, 6, INK); // downstroke
+  frame.quadCurve(170, 410, 188, 398, 160, 400, 5, 4, INK); // top hook
   // Ring around the G line.
   const cx = 160;
   const cy = gLine;
@@ -503,48 +516,48 @@ function drawClef(cv: Canvas): void {
     const rad = (a * Math.PI) / 180;
     const x = cx + rx * Math.cos(rad);
     const y = cy + ry * Math.sin(rad);
-    cv.line(Math.round(px), Math.round(py), Math.round(x), Math.round(y), 5, INK);
+    frame.line(Math.round(px), Math.round(py), Math.round(x), Math.round(y), 5, INK);
     px = x;
     py = y;
   }
   // Tail below the staff, curling left.
-  cv.quadCurve(166, 592, 180, 622, 142, 634, 6, 2, INK);
+  frame.quadCurve(166, 592, 180, 622, 142, 634, 6, 2, INK);
 }
 
-function drawNote(cv: Canvas, x: number, note: MelodyNote): void {
+function drawNote(frame: Canvas, x: number, note: MelodyNote): void {
   const y = noteY(note.step);
   const stemUp = note.step <= 4;
   const stemLen = 105;
   // Head: filled ellipse.
-  cv.fillEllipse(x, y, 15, 10.5, INK);
+  frame.fillEllipse(x, y, 15, 10.5, INK);
   if (stemUp) {
-    cv.vline(x + 13, y - stemLen, y, 4, INK); // stem up
+    frame.vline(x + 13, y - stemLen, y, 4, INK); // stem up
     if (note.beats === 0.5) {
       // Eighth-note flag, curving right from the stem tip.
-      cv.quadCurve(x + 13, y - stemLen, x + 40, y - stemLen + 12, x + 30, y - stemLen + 44, 7, 2, INK);
+      frame.quadCurve(x + 13, y - stemLen, x + 40, y - stemLen + 12, x + 30, y - stemLen + 44, 7, 2, INK);
     }
   } else {
-    cv.vline(x - 13, y, y + stemLen, 4, INK); // stem down
+    frame.vline(x - 13, y, y + stemLen, 4, INK); // stem down
     if (note.beats === 0.5) {
       // Eighth-note flag, curving left from the stem tip.
-      cv.quadCurve(x - 13, y + stemLen, x - 40, y + stemLen - 12, x - 30, y + stemLen - 44, 7, 2, INK);
+      frame.quadCurve(x - 13, y + stemLen, x - 40, y + stemLen - 12, x - 30, y + stemLen - 44, 7, 2, INK);
     }
   }
 }
 
-function drawBorder(cv: Canvas): void {
+function drawBorder(frame: Canvas): void {
   // Outer navy frame + inner gold hairline.
   const o = 28;
   const t = 4;
-  cv.fillRect(o, o, W - 2 * o, t, INK);
-  cv.fillRect(o, H - o - t, W - 2 * o, t, INK);
-  cv.fillRect(o, o, t, H - 2 * o, INK);
-  cv.fillRect(W - o - t, o, t, H - 2 * o, INK);
+  frame.fillRect(o, o, W - 2 * o, t, INK);
+  frame.fillRect(o, H - o - t, W - 2 * o, t, INK);
+  frame.fillRect(o, o, t, H - 2 * o, INK);
+  frame.fillRect(W - o - t, o, t, H - 2 * o, INK);
   const g = 40;
-  cv.fillRect(g, g, W - 2 * g, 2, GOLD);
-  cv.fillRect(g, H - g - 2, W - 2 * g, 2, GOLD);
-  cv.fillRect(g, g, 2, H - 2 * g, GOLD);
-  cv.fillRect(W - g - 2, g, 2, H - 2 * g, GOLD);
+  frame.fillRect(g, g, W - 2 * g, 2, GOLD);
+  frame.fillRect(g, H - g - 2, W - 2 * g, 2, GOLD);
+  frame.fillRect(g, g, 2, H - 2 * g, GOLD);
+  frame.fillRect(W - g - 2, g, 2, H - 2 * g, GOLD);
 }
 
 function main(): void {
@@ -558,47 +571,47 @@ function main(): void {
   console.log(`beats:  ${beats}`);
   console.log(`hash:   ${hash}`);
 
-  const cv = new Canvas(W, H, IVORY);
-  drawBorder(cv);
+  const frame = new Canvas(W, H, IVORY);
+  drawBorder(frame);
 
   // Header.
-  drawText(cv, "YOUR MELODY", W / 2, 76, 7, INK);
-  drawText(cv, "SYMPHONY PRELUDE", W / 2, 140, 3, GOLD);
-  cv.hline(332, 692, 178, 3, GOLD);
+  drawText(frame, "YOUR MELODY", W / 2, 76, 7, INK);
+  drawText(frame, "SYMPHONY PRELUDE", W / 2, 140, 3, GOLD);
+  frame.hline(332, 692, 178, 3, GOLD);
 
   // Melody No — the number only exists once Prelude is registered.
   if (MELODY_NO === null) {
-    drawText(cv, "MELODY NO", W / 2, 206, 4, INK);
-    cv.fillRect(W / 2 - 55, 252, 110, 9, GOLD);
-    drawText(cv, "PENDING PRELUDE REGISTRATION", W / 2, 276, 2, GRAY);
+    drawText(frame, "MELODY NO", W / 2, 206, 4, INK);
+    frame.fillRect(W / 2 - 55, 252, 110, 9, GOLD);
+    drawText(frame, "PENDING PRELUDE REGISTRATION", W / 2, 276, 2, GRAY);
   } else {
-    drawText(cv, "MELODY NO", W / 2, 206, 4, INK);
-    drawText(cv, String(MELODY_NO), W / 2, 238, 7, GOLD);
-    drawText(cv, "PRELUDE PASS", W / 2, 296, 2, GRAY);
+    drawText(frame, "MELODY NO", W / 2, 206, 4, INK);
+    drawText(frame, String(MELODY_NO), W / 2, 238, 7, GOLD);
+    drawText(frame, "PRELUDE PASS", W / 2, 296, 2, GRAY);
   }
 
   // Staff.
   for (let i = 0; i < 5; i++) {
-    cv.hline(STAFF_X0, STAFF_X1, STAFF_TOP + i * STAFF_SP, 2, INK);
+    frame.hline(STAFF_X0, STAFF_X1, STAFF_TOP + i * STAFF_SP, 2, INK);
   }
-  drawClef(cv);
+  drawClef(frame);
   notes.forEach((note, i) => {
-    drawNote(cv, NOTE_XS[i], note);
-    drawText(cv, note.name, NOTE_XS[i], 612, 3, INK);
-    drawText(cv, note.beats === 0.5 ? "1/2" : "1", NOTE_XS[i], 644, 2, GRAY);
+    drawNote(frame, NOTE_XS[i], note);
+    drawText(frame, note.name, NOTE_XS[i], 612, 3, INK);
+    drawText(frame, note.beats === 0.5 ? "1/2" : "1", NOTE_XS[i], 644, 2, GRAY);
   });
-  drawText(cv, "TEMPO 1 BEAT = 0.45 S · TOTAL 2.475 S · 1 = QUARTER, 1/2 = EIGHTH", W / 2, 692, 2, GRAY);
+  drawText(frame, "TEMPO 1 BEAT = 0.45 S · TOTAL 2.475 S · 1 = QUARTER, 1/2 = EIGHTH", W / 2, 692, 2, GRAY);
 
   // Footer: provenance + one line for the judge.
-  cv.hline(180, 844, 740, 2, GOLD);
-  drawText(cv, "WALLET 0XE1F0...3772", W / 2, 758, 3, INK);
-  drawText(cv, "AGENT ID ZEC3ON.AI", W / 2, 794, 2, GOLD);
-  drawText(cv, "DERIVED FROM WALLET ADDRESS VIA KECCAK-256", W / 2, 820, 2, GRAY);
-  drawText(cv, "C-MAJOR PENTATONIC · TWO OCTAVES · LOCKED RECIPE 2026-11-22", W / 2, 846, 2, GRAY);
-  drawText(cv, "JUDGE: THESE 8 NOTES ARE THE WALLET'S OWN MELODY", W / 2, 892, 2, INK);
-  drawText(cv, "KECCAK-256 OF ITS ADDRESS, NOTE FOR NOTE.", W / 2, 916, 2, INK);
+  frame.hline(180, 844, 740, 2, GOLD);
+  drawText(frame, "WALLET 0XE1F0...3772", W / 2, 758, 3, INK);
+  drawText(frame, "AGENT ID ZEC3ON.AI", W / 2, 794, 2, GOLD);
+  drawText(frame, "DERIVED FROM WALLET ADDRESS VIA KECCAK-256", W / 2, 820, 2, GRAY);
+  drawText(frame, "C-MAJOR PENTATONIC · TWO OCTAVES · LOCKED RECIPE 2026-11-22", W / 2, 846, 2, GRAY);
+  drawText(frame, "JUDGE: THESE 8 NOTES ARE THE WALLET'S OWN MELODY", W / 2, 892, 2, INK);
+  drawText(frame, "KECCAK-256 OF ITS ADDRESS, NOTE FOR NOTE.", W / 2, 916, 2, INK);
 
-  const png = encodePNG(W, H, cv.px);
+  const png = encodePNG(W, H, frame.buf);
   mkdirSync("/output", { recursive: true });
   writeFileSync("/output/entry.png", png);
   console.log(`wrote /output/entry.png (${png.length} bytes, ${W}x${H})`);

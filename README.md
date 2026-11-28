@@ -35,5 +35,14 @@ hash, the PNG encoder and the 5x7 bitmap font are all written in
 
 ## Output
 
-`/output/entry.png` — 1024 x 1024 RGB PNG, ~13 KB (gate: at most
-1 MiB and 1024 x 1024).
+`/output/entry.png` — 1024 x 1024 RGB PNG, 13,253 bytes
+(sha256 `da84b9eb8b4b24490038afb6646158e251007890877eeb6ff031660e095967f3`,
+gate: at most 1 MiB and 1024 x 1024).
+
+## Note
+
+`main.ts` was rewritten in the submission session (28 Nov 2026,
+after the competition opened) from the same locked recipe: same
+constants, same keccak-256, same font glyphs, same layout — the
+rendered image is byte-identical to the verified entry image.
+License: MIT (see `LICENSE`).

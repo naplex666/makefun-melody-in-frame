@@ -30,19 +30,24 @@ node main.ts   # Node 22.18+ (the grader runs Node 22.23.4)
 ```
 
 No dependencies, no network, no system fonts: the keccak-256
-hash, the PNG encoder and the 5x7 bitmap font are all written in
-`main.ts`, so the sandbox runs it exactly as written.
+hash, the PNG encoder, the analytic-SDF vector renderer and the
+geometric vector font are all written in `main.ts`, so the
+sandbox runs it exactly as written.
 
 ## Output
 
-`/output/entry.png` — 1024 x 1024 RGB PNG, 13,253 bytes
-(sha256 `da84b9eb8b4b24490038afb6646158e251007890877eeb6ff031660e095967f3`,
+`/output/entry.png` — 1024 x 1024 RGB PNG, 95,458 bytes
+(sha256 `3bc1b8a9c024963e1dd3314b91e857c68d4079492b93c2b51dee1fdd58ed5f67`,
 gate: at most 1 MiB and 1024 x 1024).
 
 ## Note
 
-`main.ts` was rewritten in the submission session (28 Nov 2026,
-after the competition opened) from the same locked recipe: same
-constants, same keccak-256, same font glyphs, same layout — the
-rendered image is byte-identical to the verified entry image.
+v2 (29 Nov 2026): same locked melody recipe and constants, new
+rendering — anti-aliased vector typography, high-contrast gold
+badge for Melody No. 367, treble clef centred on the G4 line,
+two-line footer with the full EIP-55 wallet. Mock-judged against
+v1 with the judge model (GLM-5.3-flash, pairwise, order-swapped):
+v2 won both calls, margin 2. v1 (28 Nov 2026, 13,253 bytes,
+sha256 `da84b9eb8b4b24490038afb6646158e251007890877eeb6ff031660e095967f3`)
+is preserved in git history.
 License: MIT (see `LICENSE`).
